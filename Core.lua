@@ -320,6 +320,16 @@ local function makePanel()
   bg:SetAllPoints(panel)
   if bg.SetColorTexture then bg:SetColorTexture(.08,.14,.08,.97) else bg:SetTexture(.08,.14,.08,.97) end
  end
+ local function ornament(file,x,y,w,h)
+  local t=panel:CreateTexture(nil,"ARTWORK")
+  t:SetPoint("TOPLEFT",panel,"TOPLEFT",x,y)
+  t:SetWidth(w);t:SetHeight(h)
+  t:SetTexture("Interface\\AddOns\\NineWorldsGeneralSpeak\\"..file)
+ end
+ ornament("GeneralCross",12,-12,34,34)
+ ornament("GeneralCross",12,-290,30,30)
+ ornament("GeneralCross",610,-290,30,30)
+ ornament("GeneralEagle",465,-13,94,47)
  local heading=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
  heading:SetPoint("TOP",panel,"TOP",0,-20)
  heading:SetText("Nine Worlds - GeneralSpeak")
