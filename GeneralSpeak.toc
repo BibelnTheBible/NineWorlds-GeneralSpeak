@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Nine Worlds GeneralSpeak
+## Notes: Fictional military comedy speech converter (SV/EN)
+## Author: Bibeln
+## Version: 0.1.0
+## SavedVariables: NWGeneralSpeakDB
+Dialogue.lua
+Core.lua
