@@ -50,7 +50,7 @@ local function scanNames(recipient)
  end
 end
 local function boundary(c)
- return c=="" or not string.find(c,"[%w_]")
+ return c=="" or (not string.find(c,"[%w_]") and string.byte(c)<128)
 end
 local function title(lang,level)
  local parts=NWGeneralSpeakTitleParts[lang][level]
@@ -95,33 +95,54 @@ local function normalize(s)
 end
 local function translate(message,recipient)
  if type(message)~="string" or message=="" or not db then return message end
- if string.sub(message,1,1)=="/" then return message end
- local decorated=addTitles(message,recipient)
- local bank=NWGeneralSpeakDialogue[db.language] or NWGeneralSpeakDialogue.sv
- local exact=bank[normalize(message)]
- if exact then
-  if decorated==message then return exact[db.level] end
-  -- A named message must keep the original recipient and military title.
-  return decorated
+ if string.sub(message,1,1)=="/" or string.find(message,"|",1,true) then return message end
+ scanNames(recipient)
+ local lang,level=db.language,db.level
+ local bank=NWGeneralSpeakDialogue[lang] or NWGeneralSpeakDialogue.sv
+ local variants=NWGeneralSpeakVariants[lang]
+ local terms=NWGeneralSpeakTerms[lang]
+ local function phrase(key)
+  if bank[key] and variants[key] then
+   return math.random(2)==1 and bank[key][level] or variants[key][level]
+  end
+  local p=bank[key] or variants[key]
+  return p and p[level]
  end
- -- Replace short expressions only as whole words; avoid altering larger words.
- -- Longer phrases first so "heal me" beats any shorter phrase.
- local keys={}
- for k,_ in pairs(bank) do table.insert(keys,k) end
- table.sort(keys,function(a,b) return string.len(a)>string.len(b) end)
- local text=decorated
- local lower=string.lower(text)
- local used={}
- for _,key in ipairs(keys) do
-  local a,b=string.find(lower,key,1,true)
-  if a and boundary(string.sub(lower,a-1,a-1)) and boundary(string.sub(lower,b+1,b+1)) then
-   -- Keep prose legible: only one dramatic replacement in a mixed sentence.
-   text=string.sub(text,1,a-1)..bank[key][db.level]..string.sub(text,b+1)
-   used[key]=true
-   break
+ local exact=normalize(message)
+ exact=string.gsub(exact,"[!?.,]+$","")
+ if not names[exact] then
+  local p=phrase(exact)
+  if p then return p end
+ end
+ local keys,seen={},{}
+ for _,source in ipairs({bank,variants,terms,names}) do
+  for k in pairs(source) do
+   if not seen[k] then seen[k]=true;table.insert(keys,k) end
   end
  end
- return string.len(text)<=255 and text or decorated
+ table.sort(keys,function(x,y) return string.len(x)>string.len(y) end)
+ local lower=string.lower(message)
+ local out,at,dramatic="",1,false
+ while at<=string.len(message) do
+  local found
+  for _,key in ipairs(keys) do
+   local last=at+string.len(key)-1
+   if string.sub(lower,at,last)==key and boundary(string.sub(lower,at-1,at-1)) and boundary(string.sub(lower,last+1,last+1)) then
+    local original=string.sub(message,at,last)
+    local replacement
+    if names[key] then
+     if db.titles then replacement=title(lang,level)..", "..original else replacement=original end
+    elseif terms[key] then replacement=terms[key]
+    elseif not dramatic then replacement=phrase(key);if replacement then dramatic=true end end
+    if replacement then
+     if string.len(out..replacement)+string.len(message)-last<=255 then out=out..replacement else out=out..original end
+     at=last+1;found=true;break
+    end
+   end
+  end
+  if not found then out=out..string.sub(message,at,at);at=at+1 end
+ end
+ return out
 end
 local function enabledFor(channel)
  return db and db.enabled and db.channels[channel or ""] and not combat()
