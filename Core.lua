@@ -1,0 +1,331 @@
+-- Nine Worlds GeneralSpeak v0.1.0; Forever WoW 1.60.1 / Lua 5.0
+-- Fictional military comedy without extremist or discriminatory content.
+local addon=CreateFrame("Frame","NWGeneralSpeakFrame")
+local db
+local defaults={enabled=true,language="sv",level=2,titles=true,channels={SAY=true,YELL=true,PARTY=true,RAID=true,GUILD=false,WHISPER=false}}
+local names={}
+local recent={}
+local history=setmetatable({},{__mode="k"})
+local wrapped={}
+local panel,mini,status
+local paused=false
+local currentChannel="SAY"
+local function choose(a) return a[math.random(1,table.getn(a))] end
+local function say(s) if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffc5bb86GeneralSpeak:|r "..s) end end
+local function copy(dst,src)
+ for k,v in pairs(src) do
+  if dst[k]==nil then
+   if type(v)=="table" then dst[k]={};copy(dst[k],v) else dst[k]=v end
+  elseif type(v)=="table" and type(dst[k])=="table" then copy(dst[k],v) end
+ end
+end
+local function combat()
+ return paused or (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))
+end
+local function shortName(name)
+ if type(name)~="string" then return nil end
+ name=string.gsub(name,"%-.*$","")
+ if string.len(name)<3 then return nil end
+ return name
+end
+local function addName(name)
+ name=shortName(name)
+ if not name then return end
+ local me=shortName(UnitName and UnitName("player"))
+ if me and string.lower(name)==string.lower(me) then return end
+ local key=string.lower(name)
+ if key=="the" or key=="and" or key=="general" or key=="soldat" or key=="soldier" then return end
+ names[key]=name
+ local first=string.match(name,"^(%S+)%s+%S+")
+ if first then names[string.lower(first)]=first end
+end
+local function scanNames(recipient)
+ names={}
+ addName(recipient)
+ if UnitExists and UnitExists("target") and UnitIsPlayer and UnitIsPlayer("target") and UnitIsFriend and UnitIsFriend("player","target") then addName(UnitName("target")) end
+ if GetNumPartyMembers then for i=1,GetNumPartyMembers() do addName(UnitName("party"..i)) end end
+ if GetNumRaidMembers then for i=1,GetNumRaidMembers() do addName(UnitName("raid"..i)) end end
+ if IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo then
+  for i=1,(GetNumGuildMembers() or 0) do addName(GetGuildRosterInfo(i)) end
+ end
+end
+local function boundary(c)
+ return c=="" or not string.find(c,"[%w_]")
+end
+local function title(lang,level)
+ local parts=NWGeneralSpeakTitleParts[lang][level]
+ return choose(parts[1]).." "..choose(parts[2])
+end
+-- Replace only complete recognized names, preserving user's spelling and punctuation.
+local function addTitles(message,recipient)
+ if not db.titles then return message end
+ scanNames(recipient)
+ local lower=string.lower(message)
+ local out,at="",1
+ while at<=string.len(message) do
+  local bestStart,bestEnd
+  for key,_ in pairs(names) do
+   local pos=at
+   while true do
+    local a,b=string.find(lower,key,pos,1)
+    if not a then break end
+    if boundary(string.sub(lower,a-1,a-1)) and boundary(string.sub(lower,b+1,b+1)) then
+     if not bestStart or a<bestStart or (a==bestStart and b>bestEnd) then bestStart,bestEnd=a,b end
+     break
+    end
+    pos=b+1
+   end
+  end
+  if not bestStart then out=out..string.sub(message,at);break end
+  local front=string.sub(message,at,bestStart-1)
+  local word=string.sub(message,bestStart,bestEnd)
+  local t=title(db.language,db.level)
+  local candidate=out..front..t..", "..word
+  -- Leave enough room for chat's 255-byte limit (UTF-8 counts as bytes).
+  if string.len(candidate)+string.len(message)-bestEnd<=240 then out=candidate
+  else out=out..front..word end
+  at=bestEnd+1
+ end
+ return out
+end
+local function normalize(s)
+ s=string.gsub(s,"^%s+","")
+ s=string.gsub(s,"%s+$","")
+ return string.lower(s)
+end
+local function translate(message,recipient)
+ if type(message)~="string" or message=="" or not db then return message end
+ if string.sub(message,1,1)=="/" then return message end
+ local decorated=addTitles(message,recipient)
+ local bank=NWGeneralSpeakDialogue[db.language] or NWGeneralSpeakDialogue.sv
+ local exact=bank[normalize(message)]
+ if exact then
+  if decorated==message then return exact[db.level] end
+  -- A named message must keep the original recipient and military title.
+  return decorated
+ end
+ -- Replace short expressions only as whole words; avoid altering larger words.
+ -- Longer phrases first so "heal me" beats any shorter phrase.
+ local keys={}
+ for k,_ in pairs(bank) do table.insert(keys,k) end
+ table.sort(keys,function(a,b) return string.len(a)>string.len(b) end)
+ local text=decorated
+ local lower=string.lower(text)
+ local used={}
+ for _,key in ipairs(keys) do
+  local a,b=string.find(lower,key,1,true)
+  if a and boundary(string.sub(lower,a-1,a-1)) and boundary(string.sub(lower,b+1,b+1)) then
+   -- Keep prose legible: only one dramatic replacement in a mixed sentence.
+   text=string.sub(text,1,a-1)..bank[key][db.level]..string.sub(text,b+1)
+   used[key]=true
+   break
+  end
+ end
+ return string.len(text)<=255 and text or decorated
+end
+local function enabledFor(channel)
+ return db and db.enabled and db.channels[channel or ""] and not combat()
+end
+local function boxKind(box)
+ local kind=box.GetAttribute and box:GetAttribute("chatType") or box.chatType
+ if type(kind)=="string" then return string.upper(kind) end
+ return "SAY"
+end
+local function parse(box,raw)
+ local command,body=string.match(raw,"^(/%S+)%s+(.+)$")
+ local kind=boxKind(box)
+ local recipient
+ if command then
+  local cmd=string.lower(command)
+  if cmd=="/s" or cmd=="/say" then kind="SAY"
+  elseif cmd=="/y" or cmd=="/yell" then kind="YELL"
+  elseif cmd=="/p" or cmd=="/party" then kind="PARTY"
+  elseif cmd=="/ra" or cmd=="/raid" then kind="RAID"
+  elseif cmd=="/g" or cmd=="/guild" then kind="GUILD"
+  elseif cmd=="/w" or cmd=="/whisper" then
+   recipient,body=string.match(body,"^(%S+)%s+(.+)$")
+   kind="WHISPER"
+   if not recipient then return nil end
+  else return nil end
+ end
+ if kind=="WHISPER" and not recipient and box.GetAttribute then recipient=box:GetAttribute("tellTarget") end
+ return kind,body or raw,command,recipient
+end
+local function transformBox(box)
+ if not box or not box.GetText or not box.SetText then return end
+ local raw=box:GetText()
+ if type(raw)~="string" or raw=="" then return end
+ local kind,body,command,recipient=parse(box,raw)
+ if not kind or not enabledFor(kind) then return end
+ currentChannel=kind
+ if recent[body] then return end
+ local out=translate(body,recipient)
+ if out==body then return end
+ local formatted
+ if command and recipient then formatted=command.." "..recipient.." "..out
+ elseif command then formatted=command.." "..out
+ else formatted=out end
+ if string.len(formatted)>255 then return end
+ recent[out]=GetTime and GetTime() or 0
+ if table.getn(recent)>200 then recent={} end
+ history[box]=history[box] or {}
+ history[box][formatted]=raw
+ box:SetText(formatted)
+end
+local function restoreHistory(box)
+ local h=history[box]
+ if not h then return end
+ local current=box:GetText()
+ local original=h[current]
+ if original then
+  box:SetText(original)
+  if box.SetCursorPosition then box:SetCursorPosition(string.len(original)) end
+ end
+end
+local function removeHooks()
+ for _,h in ipairs(wrapped) do
+  if h.box.SendText==h.wrapper then h.box.SendText=h.original end
+ end
+ wrapped={}
+end
+local function installHooks()
+ if combat() or table.getn(wrapped)>0 then return end
+ for i=1,(NUM_CHAT_WINDOWS or 10) do
+  local box=_G["ChatFrame"..i.."EditBox"]
+  if box and type(box.SendText)=="function" then
+   local original=box.SendText
+   local wrapper=function(self,...)
+    if not combat() then pcall(transformBox,self) end
+    return original(self,...)
+   end
+   box.SendText=wrapper
+   table.insert(wrapped,{box=box,original=original,wrapper=wrapper})
+   if box.HookScript and not box.NWGeneralHistoryHook then
+    pcall(function() box:HookScript("OnArrowPressed",function(self) restoreHistory(self) end) end)
+    box.NWGeneralHistoryHook=true
+   end
+  end
+ end
+end
+local function prepareExtra(kind)
+ if not db then return end
+ local bank=NWGeneralSpeakExtras[db.language] or NWGeneralSpeakExtras.sv
+ local lines=bank[kind] and bank[kind][db.level]
+ if not lines then return end
+ local quote=choose(lines)
+ -- Prepare text for player action; do not programmatically send chat.
+ if ChatFrame_OpenChat and not combat() then
+  local prefix=({SAY="/s",YELL="/y",PARTY="/p",RAID="/ra",GUILD="/g"})[currentChannel] or "/s"
+  ChatFrame_OpenChat(prefix.." "..quote)
+ else say(quote) end
+end
+local function updateStatus()
+ if not status or not db then return end
+ local levelNames={"Leutnant - Lite","Oberst - Full","General - MAX"}
+ status:SetText((db.enabled and "ON" or "OFF").."   |   "..string.upper(db.language).."   |   "..levelNames[db.level].."   |   Titles: "..(db.titles and "ON" or "OFF"))
+end
+local function button(parent,text,x,y,w,action)
+ local b=CreateFrame("Button",nil,parent,"UIPanelButtonTemplate")
+ b:SetWidth(w);b:SetHeight(25);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+ b:SetText(text)
+ b:SetScript("OnClick",function() action();updateStatus() end)
+ return b
+end
+local function makePanel()
+ panel=CreateFrame("Frame","NWGeneralSpeakPanel",UIParent)
+ panel:SetWidth(465);panel:SetHeight(335)
+ panel:SetPoint("CENTER",UIParent,"CENTER",0,0)
+ panel:SetFrameStrata("DIALOG")
+ panel:SetMovable(true);panel:EnableMouse(true)
+ panel:RegisterForDrag("LeftButton")
+ panel:SetScript("OnDragStart",function(self) self:StartMoving() end)
+ panel:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
+ panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=32,insets={left=11,right=12,top=12,bottom=11}})
+ panel:SetBackdropColor(.08,.14,.08,.97)
+ local heading=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
+ heading:SetPoint("TOP",panel,"TOP",0,-20)
+ heading:SetText("Nine Worlds - GeneralSpeak")
+ status=panel:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+ status:SetPoint("TOP",heading,"BOTTOM",0,-12)
+ button(panel,"Enabled",20,-85,105,function() db.enabled=not db.enabled end)
+ button(panel,"Svenska",135,-85,95,function() db.language="sv" end)
+ button(panel,"English",240,-85,95,function() db.language="en" end)
+ button(panel,"X",399,-16,42,function() panel:Hide() end)
+ button(panel,"Leutnant",20,-125,130,function() db.level=1 end)
+ button(panel,"Oberst",160,-125,130,function() db.level=2 end)
+ button(panel,"General!",300,-125,130,function() db.level=3 end)
+ button(panel,"Titles ON/OFF",20,-165,160,function() db.titles=not db.titles end)
+ button(panel,"Guild ON/OFF",190,-165,140,function() db.channels.GUILD=not db.channels.GUILD end)
+ button(panel,"Whisper ON/OFF",20,-205,160,function() db.channels.WHISPER=not db.channels.WHISPER end)
+ button(panel,"Roast",20,-250,130,function() prepareExtra("roast") end)
+ button(panel,"Wisdom",160,-250,130,function() prepareExtra("wisdom") end)
+ button(panel,"Battle Order",300,-250,130,function() prepareExtra("order") end)
+ local foot=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall")
+ foot:SetPoint("BOTTOM",panel,"BOTTOM",0,18)
+ foot:SetText("Fictional military humor only   |   Made by Bibeln")
+ panel:Hide();updateStatus()
+end
+local function makeMinimap()
+ mini=CreateFrame("Button","NWGeneralSpeakMinimapButton",Minimap)
+ mini:SetWidth(30);mini:SetHeight(30)
+ mini:SetPoint("TOPLEFT",Minimap,"TOPLEFT",-8,0)
+ mini:SetFrameStrata("MEDIUM")
+ mini:SetNormalTexture("Interface\\Icons\\INV_Misc_Map_01")
+ mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+ mini:RegisterForClicks("LeftButtonUp")
+ mini:SetScript("OnClick",function() if panel:IsShown() then panel:Hide() else panel:Show() end end)
+ mini:SetScript("OnEnter",function(self)
+  GameTooltip:SetOwner(self,"ANCHOR_LEFT")
+  GameTooltip:AddLine("GeneralSpeak")
+  GameTooltip:AddLine("Left-click: settings",1,1,1)
+  GameTooltip:Show()
+ end)
+ mini:SetScript("OnLeave",function() GameTooltip:Hide() end)
+end
+local function initialize()
+ if db then return end
+ if type(NWGeneralSpeakDB)~="table" then NWGeneralSpeakDB={} end
+ db=NWGeneralSpeakDB;copy(db,defaults)
+ makePanel();makeMinimap()
+ installHooks()
+ if GuildRoster then pcall(GuildRoster) end
+ say("v0.1.0 ready! /general or /gs help. ACHTUNG!")
+end
+SLASH_NWGENERAL1="/general"
+SLASH_NWGENERAL2="/gs"
+SlashCmdList["NWGENERAL"]=function(msg)
+ initialize()
+ local command,rest=string.match(msg or "","^(%S+)%s*(.-)%s*$")
+ command=command and string.lower(command) or ""
+ if command=="on" then db.enabled=true
+ elseif command=="off" then db.enabled=false
+ elseif command=="sv" or command=="en" then db.language=command
+ elseif command=="lite" then db.level=1
+ elseif command=="full" then db.level=2
+ elseif command=="max" then db.level=3
+ elseif command=="titles" then db.titles=not db.titles
+ elseif command=="channel" then
+  local channel=string.upper(rest or "")
+  if db.channels[channel]~=nil then db.channels[channel]=not db.channels[channel];say(channel.." "..tostring(db.channels[channel])) end
+ elseif command=="guildscan" then if GuildRoster then pcall(GuildRoster) end;scanNames();local n=0;for _ in pairs(names) do n=n+1 end;say(n.." names found")
+ elseif command=="test" then say(translate(rest~="" and rest or "hej Bibeln"))
+ elseif command=="roast" or command=="wisdom" or command=="order" then prepareExtra(command)
+ elseif command=="help" then
+  say("/gs on|off|sv|en|lite|full|max|titles")
+  say("/gs channel guild | /gs channel whisper | /gs guildscan")
+  say("/gs roast | wisdom | order | test <text>")
+ else if panel:IsShown() then panel:Hide() else panel:Show() end end
+ updateStatus()
+end
+addon:RegisterEvent("VARIABLES_LOADED")
+addon:RegisterEvent("PLAYER_ENTERING_WORLD")
+addon:RegisterEvent("PLAYER_REGEN_DISABLED")
+addon:RegisterEvent("PLAYER_REGEN_ENABLED")
+addon:RegisterEvent("GUILD_ROSTER_UPDATE")
+addon:SetScript("OnEvent",function(self,evt)
+ local e=evt or event
+ if e=="VARIABLES_LOADED" or e=="PLAYER_ENTERING_WORLD" then initialize();installHooks()
+ elseif e=="PLAYER_REGEN_DISABLED" then paused=true;removeHooks()
+ elseif e=="PLAYER_REGEN_ENABLED" then paused=false;installHooks()
+ elseif e=="GUILD_ROSTER_UPDATE" then if db then scanNames() end end
+end)
