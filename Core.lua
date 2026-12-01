@@ -291,16 +291,45 @@ local function prepareExtra(kind)
   ChatFrame_OpenChat(prefix.." "..quote)
  else say(quote) end
 end
+local stateButtons={}
 local function updateStatus()
  if not status or not db then return end
  local levelNames={"Leutnant - Lite","Oberst - Full","General - MAX"}
- status:SetText((db.enabled and "ON" or "OFF").."   |   "..string.upper(db.language).."   |   "..levelNames[db.level].."   |   Titles: "..(db.titles and "ON" or "OFF"))
+ status:SetText((db.enabled and "|cff70df80ON|r" or "|cffff6666OFF|r").."   |   "..string.upper(db.language).."   |   "..levelNames[db.level].."   |   Titles: "..(db.titles and "ON" or "OFF"))
+ for _,entry in ipairs(stateButtons) do
+  local active=entry.get()
+  local r,g,b
+  if entry.toggle then
+   if active then r,g,b=.12,.42,.18 else r,g,b=.48,.12,.12 end
+   entry.button:SetText(entry.label..(active and ": ON" or ": OFF"))
+  else
+   if active then r,g,b=.58,.43,.13 else r,g,b=.19,.20,.21 end
+   entry.button:SetText(entry.label..(active and " *" or ""))
+  end
+  entry.fill:SetVertexColor(r,g,b,1)
+  local fs=entry.button:GetFontString()
+  if fs then
+   if entry.toggle and active then fs:SetTextColor(.65,1,.65)
+   elseif entry.toggle then fs:SetTextColor(1,.65,.65)
+   elseif active then fs:SetTextColor(1,.88,.48)
+   else fs:SetTextColor(.78,.78,.78) end
+  end
+ end
 end
 local function button(parent,text,x,y,w,action)
  local b=CreateFrame("Button",nil,parent,"UIPanelButtonTemplate")
  b:SetWidth(w);b:SetHeight(25);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
  b:SetText(text)
  b:SetScript("OnClick",function() action();updateStatus() end)
+ return b
+end
+local function stateButton(parent,label,x,y,w,action,get,toggle)
+ local b=button(parent,label,x,y,w,action)
+ local fill=b:CreateTexture(nil,"ARTWORK")
+ fill:SetPoint("TOPLEFT",b,"TOPLEFT",5,-5)
+ fill:SetPoint("BOTTOMRIGHT",b,"BOTTOMRIGHT",-5,5)
+ fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+ table.insert(stateButtons,{button=b,fill=fill,label=label,get=get,toggle=toggle})
  return b
 end
 local function makePanel()
@@ -335,16 +364,16 @@ local function makePanel()
  heading:SetText("Nine Worlds - GeneralSpeak")
  status=panel:CreateFontString(nil,"OVERLAY","GameFontHighlight")
  status:SetPoint("TOP",heading,"BOTTOM",0,-12)
- button(panel,"Enabled",20,-85,105,function() db.enabled=not db.enabled end)
- button(panel,"Svenska",135,-85,95,function() db.language="sv" end)
- button(panel,"English",240,-85,95,function() db.language="en" end)
+ stateButton(panel,"Addon",20,-85,105,function() db.enabled=not db.enabled end,function() return db.enabled end,true)
+ stateButton(panel,"Svenska",135,-85,95,function() db.language="sv" end,function() return db.language=="sv" end,false)
+ stateButton(panel,"English",240,-85,95,function() db.language="en" end,function() return db.language=="en" end,false)
  button(panel,"X",589,-16,42,function() panel:Hide() end)
- button(panel,"Leutnant",20,-125,130,function() db.level=1 end)
- button(panel,"Oberst",160,-125,130,function() db.level=2 end)
- button(panel,"General!",300,-125,130,function() db.level=3 end)
- button(panel,"Titles ON/OFF",20,-165,160,function() db.titles=not db.titles end)
- button(panel,"Guild ON/OFF",190,-165,140,function() db.channels.GUILD=not db.channels.GUILD end)
- button(panel,"Whisper ON/OFF",20,-205,160,function() db.channels.WHISPER=not db.channels.WHISPER end)
+ stateButton(panel,"Leutnant",20,-125,130,function() db.level=1 end,function() return db.level==1 end,false)
+ stateButton(panel,"Oberst",160,-125,130,function() db.level=2 end,function() return db.level==2 end,false)
+ stateButton(panel,"General!",300,-125,130,function() db.level=3 end,function() return db.level==3 end,false)
+ stateButton(panel,"Titles",20,-165,160,function() db.titles=not db.titles end,function() return db.titles end,true)
+ stateButton(panel,"Guild",190,-165,140,function() db.channels.GUILD=not db.channels.GUILD end,function() return db.channels.GUILD end,true)
+ stateButton(panel,"Whisper",20,-205,160,function() db.channels.WHISPER=not db.channels.WHISPER end,function() return db.channels.WHISPER end,true)
  button(panel,"Roast",20,-250,130,function() prepareExtra("roast") end)
  button(panel,"Wisdom",160,-250,130,function() prepareExtra("wisdom") end)
  button(panel,"Battle Order",300,-250,130,function() prepareExtra("order") end)
@@ -359,6 +388,7 @@ local function makePanel()
  local foot=panel:CreateFontString(nil,"OVERLAY","GameFontDisableSmall")
  foot:SetPoint("BOTTOM",panel,"BOTTOM",0,18)
  foot:SetText("Fictional military humor only   |   Made by Bibeln")
+ panel:SetScript("OnShow",updateStatus)
  panel:Hide();updateStatus()
 end
 local function makeMinimap()
