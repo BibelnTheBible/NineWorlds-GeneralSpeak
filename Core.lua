@@ -158,7 +158,7 @@ local function transformBox(box)
  local kind,body,command,recipient=parse(box,raw)
  if not kind or not enabledFor(kind) then return end
  currentChannel=kind
- if recent[body] then return end
+ if recent[body] and (GetTime and GetTime() or 0)-recent[body]<5 then return end
  local out=translate(body,recipient)
  if out==body then return end
  local formatted
@@ -167,7 +167,7 @@ local function transformBox(box)
  else formatted=out end
  if string.len(formatted)>255 then return end
  recent[out]=GetTime and GetTime() or 0
- if table.getn(recent)>200 then recent={} end
+ for k,v in pairs(recent) do if (GetTime and GetTime() or 0)-v>5 then recent[k]=nil end end
  history[box]=history[box] or {}
  history[box][formatted]=raw
  box:SetText(formatted)
@@ -195,7 +195,10 @@ local function installHooks()
   if box and type(box.SendText)=="function" then
    local original=box.SendText
    local wrapper=function(self,...)
-    if not combat() then pcall(transformBox,self) end
+    if not combat() then
+     local ok,err=pcall(transformBox,self)
+     if not ok then say("Chat translation error: "..tostring(err)) end
+    end
     return original(self,...)
    end
    box.SendText=wrapper
@@ -313,6 +316,9 @@ SlashCmdList["NWGENERAL"]=function(msg)
  elseif command=="channel" then
   local channel=string.upper(rest or "")
   if db.channels[channel]~=nil then db.channels[channel]=not db.channels[channel];say(channel.." "..tostring(db.channels[channel])) end
+ elseif command=="debug" then
+  say("Hooks: "..table.getn(wrapped).." | Combat: "..tostring(combat()).." | Enabled: "..tostring(db.enabled))
+  for k,v in pairs(db.channels) do say(k..": "..tostring(v)) end
  elseif command=="guildscan" then if GuildRoster then pcall(GuildRoster) end;scanNames();local n=0;for _ in pairs(names) do n=n+1 end;say(n.." names found")
  elseif command=="test" then say(translate(rest~="" and rest or "hej Bibeln"))
  elseif command=="roast" or command=="wisdom" or command=="order" then prepareExtra(command)
