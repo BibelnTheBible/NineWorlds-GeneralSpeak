@@ -281,7 +281,10 @@ local function prepareExtra(kind)
  local bank=NWGeneralSpeakExtras[db.language] or NWGeneralSpeakExtras.sv
  local lines=bank[kind] and bank[kind][db.level]
  if not lines then return end
- local quote=choose(lines)
+ scanNames()
+ local quote=accentPhrase(choose(lines),db.level)
+ -- Generated quotes already have their final accent; skip normal chat translation.
+ recent[quote]=GetTime and GetTime() or 0
  -- Prepare text for player action; do not programmatically send chat.
  if ChatFrame_OpenChat and not combat() then
   local prefix=({SAY="/s",YELL="/y",PARTY="/p",RAID="/ra",GUILD="/g"})[currentChannel] or "/s"
