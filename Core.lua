@@ -93,6 +93,31 @@ local function normalize(s)
  s=string.gsub(s,"%s+$","")
  return string.lower(s)
 end
+-- Fictional movie accent; whole words only, never arbitrary letter replacement.
+local accentWords={
+ the={"ze",1},this={"zis",1},that={"zat",1},these={"zese",1},those={"zose",1},
+ they={"zey",2},them={"zem",2},their={"zeir",2},there={"zere",2},with={"wiz",2},
+ what={"vhat",2},we={"ve",2},where={"vhere",2},why={"vhy",2},welcome={"velcome",2},
+ very={"fery",3},when={"vhen",3},will={"vill",3},was={"vas",3},were={"vere",3},
+ would={"vould",3},think={"zink",3},thing={"zing",3},thanks={"zanks",3},
+ ["then"]={"zen",3},["than"]={"zan",3},without={"wizout",3},together={"togezer",3}
+}
+local function accentWord(word,level)
+ local entry=accentWords[string.lower(word)]
+ if not entry or level<entry[2] then return word end
+ local result=entry[1]
+ if word==string.upper(word) then return string.upper(result) end
+ if string.sub(word,1,1)==string.upper(string.sub(word,1,1)) then
+  return string.upper(string.sub(result,1,1))..string.sub(result,2)
+ end
+ return result
+end
+local function accentPhrase(text,level)
+ return (string.gsub(text,"[%a]+",function(word)
+  if names[string.lower(word)] then return word end
+  return accentWord(word,level)
+ end))
+end
 local function translate(message,recipient)
  if type(message)~="string" or message=="" or not db then return message end
  if string.sub(message,1,1)=="/" or string.find(message,"|",1,true) then return message end
@@ -103,10 +128,11 @@ local function translate(message,recipient)
  local terms=NWGeneralSpeakTerms[lang]
  local function phrase(key)
   if bank[key] and variants[key] then
-   return math.random(2)==1 and bank[key][level] or variants[key][level]
+   local result=math.random(2)==1 and bank[key][level] or variants[key][level]
+   return accentPhrase(result,level)
   end
   local p=bank[key] or variants[key]
-  return p and p[level]
+  return p and accentPhrase(p[level],level)
  end
  local exact=normalize(message)
  exact=string.gsub(exact,"[!?.,]+$","")
@@ -140,7 +166,16 @@ local function translate(message,recipient)
     end
    end
   end
-  if not found then out=out..string.sub(message,at,at);at=at+1 end
+  if not found then
+   local first,last=string.find(message,"[%a]+",at)
+   -- Lua's anchored search can vary by client; require a match at this position.
+   if first==at and boundary(string.sub(message,at-1,at-1)) and boundary(string.sub(message,last+1,last+1)) then
+    local original=string.sub(message,at,last)
+    local replacement=accentWord(original,level)
+    if string.len(out..replacement)+string.len(message)-last<=255 then out=out..replacement else out=out..original end
+    at=last+1
+   else out=out..string.sub(message,at,at);at=at+1 end
+  end
  end
  return out
 end
