@@ -104,11 +104,21 @@ local accentWords={
 }
 local function accentWord(word,level)
  local entry=accentWords[string.lower(word)]
- if not entry or level<entry[2] then return word end
- local result=entry[1]
- if word==string.upper(word) then return string.upper(result) end
- if string.sub(word,1,1)==string.upper(string.sub(word,1,1)) then
-  return string.upper(string.sub(result,1,1))..string.sub(result,2)
+ local result=word
+ if entry and level>=entry[2] then
+  result=entry[1]
+  if word==string.upper(word) then result=string.upper(result)
+  elseif string.sub(word,1,1)==string.upper(string.sub(word,1,1)) then
+   result=string.upper(string.sub(result,1,1))..string.sub(result,2)
+  end
+ end
+ -- Escalating S-to-Z movie accent, preserving short WoW abbreviations.
+ if string.len(word)>2 and not (string.len(word)<=4 and word==string.upper(word)) then
+  local chance=level==3 and 90 or (level==2 and 50 or 0)
+  result=string.gsub(result,"[sS]",function(c)
+   if math.random(100)<=chance then return c=="S" and "Z" or "z" end
+   return c
+  end)
  end
  return result
 end
