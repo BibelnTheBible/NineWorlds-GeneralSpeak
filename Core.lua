@@ -10,6 +10,8 @@ local wrapped={}
 local panel,mini,status
 local paused=false
 local currentChannel="SAY"
+local currentRecipient
+local currentChatBox
 local function choose(a) return a[math.random(1,table.getn(a))] end
 local function say(s) if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffc5bb86GeneralSpeak:|r "..s) end end
 local function copy(dst,src)
@@ -208,13 +210,16 @@ local function parse(box,raw)
   elseif cmd=="/p" or cmd=="/party" then kind="PARTY"
   elseif cmd=="/ra" or cmd=="/raid" then kind="RAID"
   elseif cmd=="/g" or cmd=="/guild" then kind="GUILD"
+  elseif cmd=="/o" or cmd=="/officer" then kind="OFFICER"
+  elseif cmd=="/i" or cmd=="/instance" then kind="INSTANCE_CHAT"
+  elseif cmd=="/rw" then kind="RAID_WARNING"
   elseif cmd=="/w" or cmd=="/whisper" then
    recipient,body=string.match(body,"^(%S+)%s+(.+)$")
    kind="WHISPER"
    if not recipient then return nil end
   else return nil end
  end
- if kind=="WHISPER" and not recipient and box.GetAttribute then recipient=box:GetAttribute("tellTarget") end
+ if kind=="WHISPER" and not recipient then recipient=(box.GetAttribute and box:GetAttribute("tellTarget")) or box.tellTarget end
  return kind,body or raw,command,recipient
 end
 local function transformBox(box)
@@ -222,8 +227,11 @@ local function transformBox(box)
  local raw=box:GetText()
  if type(raw)~="string" or raw=="" then return end
  local kind,body,command,recipient=parse(box,raw)
- if not kind or not enabledFor(kind) then return end
+ if not kind then return end
  currentChannel=kind
+ currentRecipient=recipient
+ currentChatBox=box
+ if not enabledFor(kind) then return end
  if recent[body] and (GetTime and GetTime() or 0)-recent[body]<5 then return end
  local out=translate(body,recipient)
  if out==body then return end
@@ -261,10 +269,8 @@ local function installHooks()
   if box and type(box.SendText)=="function" then
    local original=box.SendText
    local wrapper=function(self,...)
-    if not combat() then
-     local ok,err=pcall(transformBox,self)
-     if not ok then say("Chat translation error: "..tostring(err)) end
-    end
+    local ok,err=pcall(transformBox,self)
+    if not ok then say("Chat translation error: "..tostring(err)) end
     return original(self,...)
    end
    box.SendText=wrapper
@@ -287,8 +293,14 @@ local function prepareExtra(kind)
  recent[quote]=GetTime and GetTime() or 0
  -- Prepare text for player action; do not programmatically send chat.
  if ChatFrame_OpenChat and not combat() then
-  local prefix=({SAY="/s",YELL="/y",PARTY="/p",RAID="/ra",GUILD="/g"})[currentChannel] or "/s"
-  ChatFrame_OpenChat(prefix.." "..quote)
+  local prefix=({SAY="/s",YELL="/y",PARTY="/p",RAID="/ra",GUILD="/g",OFFICER="/o",INSTANCE_CHAT="/i",RAID_WARNING="/rw"})[currentChannel]
+  if currentChannel=="WHISPER" then
+   if not currentRecipient or currentRecipient=="" then say("No previous whisper recipient.");return end
+   prefix="/w "..currentRecipient
+  end
+  if not prefix then say("Unsupported previous chat channel: "..tostring(currentChannel));return end
+  ChatFrame_OpenChat(prefix.." "..quote,currentChatBox and currentChatBox.chatFrame)
+
  else say(quote) end
 end
 local stateButtons={}
