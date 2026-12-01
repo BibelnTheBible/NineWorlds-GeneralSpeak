@@ -232,7 +232,7 @@ local function button(parent,text,x,y,w,action)
  return b
 end
 local function makePanel()
- panel=CreateFrame("Frame","NWGeneralSpeakPanel",UIParent)
+ panel=CreateFrame("Frame","NWGeneralSpeakPanel",UIParent,BackdropTemplateMixin and "BackdropTemplate" or nil)
  panel:SetWidth(465);panel:SetHeight(335)
  panel:SetPoint("CENTER",UIParent,"CENTER",0,0)
  panel:SetFrameStrata("DIALOG")
@@ -240,8 +240,14 @@ local function makePanel()
  panel:RegisterForDrag("LeftButton")
  panel:SetScript("OnDragStart",function(self) self:StartMoving() end)
  panel:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
+ if panel.SetBackdrop then
  panel:SetBackdrop({bgFile="Interface\\DialogFrame\\UI-DialogBox-Background",edgeFile="Interface\\DialogFrame\\UI-DialogBox-Border",tile=true,tileSize=32,edgeSize=32,insets={left=11,right=12,top=12,bottom=11}})
  panel:SetBackdropColor(.08,.14,.08,.97)
+ else
+  local bg=panel:CreateTexture(nil,"BACKGROUND")
+  bg:SetAllPoints(panel)
+  if bg.SetColorTexture then bg:SetColorTexture(.08,.14,.08,.97) else bg:SetTexture(.08,.14,.08,.97) end
+ end
  local heading=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
  heading:SetPoint("TOP",panel,"TOP",0,-20)
  heading:SetText("Nine Worlds - GeneralSpeak")
