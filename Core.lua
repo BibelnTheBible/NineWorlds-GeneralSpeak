@@ -153,14 +153,15 @@ local function translate(message,recipient)
   if p then return p end
  end
  local keys,seen={},{}
- for _,source in ipairs({bank,variants,terms,names}) do
+ -- Full dramatic phrases are only valid as standalone messages.
+ for _,source in ipairs({terms,names}) do
   for k in pairs(source) do
    if not seen[k] then seen[k]=true;table.insert(keys,k) end
   end
  end
  table.sort(keys,function(x,y) return string.len(x)>string.len(y) end)
  local lower=string.lower(message)
- local out,at,dramatic="",1,false
+ local out,at="",1
  while at<=string.len(message) do
   local found
   for _,key in ipairs(keys) do
@@ -170,8 +171,7 @@ local function translate(message,recipient)
     local replacement
     if names[key] then
      if db.titles then replacement=title(lang,level)..", "..original else replacement=original end
-    elseif terms[key] then replacement=terms[key]
-    elseif not dramatic then replacement=phrase(key);if replacement then dramatic=true end end
+    elseif terms[key] then replacement=terms[key] end
     if replacement then
      if string.len(out..replacement)+string.len(message)-last<=255 then out=out..replacement else out=out..original end
      at=last+1;found=true;break
