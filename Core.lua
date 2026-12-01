@@ -4,6 +4,8 @@ local addon=CreateFrame("Frame","NWGeneralSpeakFrame")
 local db
 local defaults={enabled=true,language="sv",level=2,titles=true,channels={SAY=true,YELL=true,PARTY=true,RAID=true,GUILD=false,WHISPER=false}}
 local names={}
+local guildNames={}
+local lastGuildRequest=-60
 local recent={}
 local history=setmetatable({},{__mode="k"})
 local wrapped={}
@@ -41,15 +43,31 @@ local function addName(name)
  local first=string.match(name,"^(%S+)%s+%S+")
  if first then names[string.lower(first)]=first end
 end
+local function requestGuild()
+ local now=GetTime and GetTime() or 0
+ if now-lastGuildRequest<15 then return end
+ lastGuildRequest=now
+ if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster)
+ elseif GuildRoster then pcall(GuildRoster) end
+end
 local function scanNames(recipient)
  names={}
  addName(recipient)
  if UnitExists and UnitExists("target") and UnitIsPlayer and UnitIsPlayer("target") and UnitIsFriend and UnitIsFriend("player","target") then addName(UnitName("target")) end
  if GetNumPartyMembers then for i=1,GetNumPartyMembers() do addName(UnitName("party"..i)) end end
  if GetNumRaidMembers then for i=1,GetNumRaidMembers() do addName(UnitName("raid"..i)) end end
- if IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo then
-  for i=1,(GetNumGuildMembers() or 0) do addName(GetGuildRosterInfo(i)) end
- end
+ if IsInGuild and IsInGuild() then
+  requestGuild()
+  if GetNumGuildMembers and GetGuildRosterInfo then
+   local count=GetNumGuildMembers(true) or 0
+   if count>0 then
+    local fresh={}
+    for i=1,count do local name=GetGuildRosterInfo(i);if type(name)=="string" then fresh[name]=true end end
+    if next(fresh) then guildNames=fresh end
+   end
+  end
+  for name in pairs(guildNames) do addName(name) end
+ else guildNames={} end
 end
 local function boundary(c)
  return c=="" or (not string.find(c,"[%w_]") and string.byte(c)<128)
@@ -426,7 +444,7 @@ local function initialize()
  db=NWGeneralSpeakDB;copy(db,defaults)
  makePanel();makeMinimap()
  installHooks()
- if GuildRoster then pcall(GuildRoster) end
+ requestGuild()
  say("v0.1.0 ready! /general or /gs help. ACHTUNG!")
 end
 SLASH_NWGENERAL1="/general"
@@ -448,7 +466,7 @@ SlashCmdList["NWGENERAL"]=function(msg)
  elseif command=="debug" then
   say("Hooks: "..table.getn(wrapped).." | Combat: "..tostring(combat()).." | Enabled: "..tostring(db.enabled))
   for k,v in pairs(db.channels) do say(k..": "..tostring(v)) end
- elseif command=="guildscan" then if GuildRoster then pcall(GuildRoster) end;scanNames();local n=0;for _ in pairs(names) do n=n+1 end;say(n.." names found")
+ elseif command=="guildscan" then lastGuildRequest=-60;requestGuild();scanNames();local n=0;for _ in pairs(guildNames) do n=n+1 end;say(n.." guild members cached | Titles: "..tostring(db.titles).." | Guild: "..tostring(db.channels.GUILD))
  elseif command=="test" then say(translate(rest~="" and rest or "hej Bibeln"))
  elseif command=="roast" or command=="wisdom" or command=="order" then prepareExtra(command)
  elseif command=="help" then
