@@ -226,7 +226,7 @@ local function translate(message,recipient)
     local original=string.sub(message,at,last)
     local replacement
     if names[key] and key~="the" then
-     if db.titles then replacement=title(lang,level)..", "..original else replacement=original end
+     if db.titles then replacement=original..", "..title(lang,level) else replacement=original end
     elseif terms[key] and (key~="if" or original=="IF") then
      local term=terms[key]
      replacement=type(term)=="table" and term[level] or term
