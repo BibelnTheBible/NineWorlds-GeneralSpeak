@@ -2,7 +2,7 @@
 -- Fictional military comedy without extremist or discriminatory content.
 local addon=CreateFrame("Frame","NWGeneralSpeakFrame")
 local db
-local defaults={enabled=true,language="sv",level=2,titles=true,channels={SAY=true,YELL=true,PARTY=true,RAID=true,GUILD=false,WHISPER=false}}
+local defaults={enabled=true,language="sv",level=2,titles=true,combatQuotes=true,victorySalute=true,quoteChance=10,channels={SAY=true,YELL=true,PARTY=true,RAID=true,GUILD=false,WHISPER=false}}
 local names={}
 local guildNames={}
 local lastGuildRequest=-60
@@ -324,6 +324,17 @@ local function prepareExtra(kind)
 
  else say(quote) end
 end
+local combatLines={sv={{"Wunderbar! En god strid!","Jawohl! Operationen avslutad!","Sehr gut, Kameraden!","Ännu en seger för Kartoffelbrigaden!","Detta var godkänt!"},{"Ziz vas a gut Blitzkrieg!","Fienden hade ingen chans mot Kartoffeldivisionen!","Utmärkt! Informera generalstaben!","Det där gick nästan enligt planen!","Moltke hade varit imponerad!","Bismarck hade godkänt operationen!"},{"ACHTUNG! ÄNNU EN ÄROFULL SEGER FÖR KARTOFFELDIVISIONEN!","MEIN GOTT! VI ÖVERLEVDE FAKTISKT!","SCHNELL SCHNELL! LOOTA FÖRE NÄSTA OFFENSIV!","WUNDERBAR! FÖRBERED SEGERPARADEN!","GENERALEN KRÄVER EN MEDALJ OCH TVÅ KOKTA POTATISAR!","JAWOHL! TILL OCH MED FREDRIK DEN STORE HADE VARIT IMPONERAD!"}},en={{"Wunderbar! Ziz vas a gut fight!","Jawohl! Operation complete!","Sehr gut, Kameraden!","Another victory for ze Kartoffelbrigade!","Zat vas acceptable!"},{"Ziz vas a gut Blitzkrieg!","Ze enemy vas no match for our Kartoffeldivision!","Excellent! Notify ze Generalstab!","Zat vas almost according to ze plan!","Jawohl! Even Moltke vould be impressed!","Bismarck vould approve of ziz operation!"},{"ACHTUNG! ANOTHER GLORIOUS VICTORY FOR ZE KARTOFFELDIVISION!","MEIN GOTT! VE ACTUALLY SURVIVED!","SCHNELL SCHNELL! LOOT ZE ENEMY BEFORE ZE NEXT OFFENSIVE!","WUNDERBAR! PREPARE ZE VICTORY PARADE!","ZE GENERAL DEMANDS A MEDAL AND TWO BOILED POTATOES!","JAWOHL! EVEN FREDERICK ZE GREAT VOULD BE IMPRESSED!"}}}
+local function postCombat()
+ if not db or not db.enabled or combat() or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
+ if math.random(100)>(tonumber(db.quoteChance) or 10) then return end
+ if db.victorySalute and DoEmote then pcall(DoEmote,"SALUTE") end
+ if db.combatQuotes then
+  local quote=choose(combatLines[db.language][db.level])
+  -- Local display is safe even when automatic public chat is restricted.
+  say(quote)
+ end
+end
 local stateButtons={}
 local function updateStatus()
  if not status or not db then return end
@@ -367,7 +378,7 @@ local function stateButton(parent,label,x,y,w,action,get,toggle)
 end
 local function makePanel()
  panel=CreateFrame("Frame","NWGeneralSpeakPanel",UIParent,BackdropTemplateMixin and "BackdropTemplate" or nil)
- panel:SetWidth(655);panel:SetHeight(335)
+ panel:SetWidth(655);panel:SetHeight(445)
  panel:SetPoint("CENTER",UIParent,"CENTER",0,0)
  panel:SetFrameStrata("DIALOG")
  panel:SetMovable(true);panel:EnableMouse(true)
@@ -389,8 +400,8 @@ local function makePanel()
   t:SetTexture("Interface\\AddOns\\NineWorldsGeneralSpeak\\"..file)
  end
  ornament("GeneralCross",12,-12,34,34)
- ornament("GeneralCross",12,-290,30,30)
- ornament("GeneralCross",610,-290,30,30)
+ ornament("GeneralCross",12,-400,30,30)
+ ornament("GeneralCross",610,-400,30,30)
  ornament("GeneralEagle",465,-13,94,47)
  local heading=panel:CreateFontString(nil,"OVERLAY","GameFontNormalLarge")
  heading:SetPoint("TOP",panel,"TOP",0,-20)
@@ -410,6 +421,27 @@ local function makePanel()
  button(panel,"Roast",20,-250,130,function() prepareExtra("roast") end)
  button(panel,"Wisdom",160,-250,130,function() prepareExtra("wisdom") end)
  button(panel,"Battle Order",300,-250,130,function() prepareExtra("order") end)
+ local combatHeading=panel:CreateFontString(nil,"OVERLAY","GameFontNormal")
+ combatHeading:SetPoint("TOPLEFT",panel,"TOPLEFT",20,-290)
+ combatHeading:SetText("Post-Combat Settings")
+ stateButton(panel,"Combat Quotes",20,-315,195,function() db.combatQuotes=not db.combatQuotes end,function() return db.combatQuotes end,true)
+ stateButton(panel,"Victory Salute",225,-315,205,function() db.victorySalute=not db.victorySalute end,function() return db.victorySalute end,true)
+ local chance=CreateFrame("Slider","NWGeneralSpeakCombatChance",panel,"OptionsSliderTemplate")
+ chance:SetPoint("TOPLEFT",panel,"TOPLEFT",35,-365)
+ chance:SetWidth(380);chance:SetHeight(16)
+ chance:SetMinMaxValues(0,100);chance:SetValueStep(1)
+ local label=_G["NWGeneralSpeakCombatChanceText"]
+ local low=_G["NWGeneralSpeakCombatChanceLow"]
+ local high=_G["NWGeneralSpeakCombatChanceHigh"]
+ if low then low:SetText("0%") end
+ if high then high:SetText("100%") end
+ chance:SetValue(db.quoteChance)
+ if label then label:SetText("Quote / Salute Chance: "..db.quoteChance.."%") end
+ chance:SetScript("OnValueChanged",function(self,value)
+  local v=math.floor((tonumber(value) or chance:GetValue())+.5)
+  db.quoteChance=v
+  if label then label:SetText("Quote / Salute Chance: "..v.."%") end
+ end)
  local portraitFrame=panel:CreateTexture(nil,"ARTWORK")
  portraitFrame:SetPoint("TOPLEFT",panel,"TOPLEFT",456,-65)
  portraitFrame:SetWidth(154);portraitFrame:SetHeight(246)
@@ -488,6 +520,6 @@ addon:SetScript("OnEvent",function(self,evt)
  local e=evt or event
  if e=="VARIABLES_LOADED" or e=="PLAYER_ENTERING_WORLD" then initialize();installHooks()
  elseif e=="PLAYER_REGEN_DISABLED" then paused=true;removeHooks()
- elseif e=="PLAYER_REGEN_ENABLED" then paused=false;installHooks()
+ elseif e=="PLAYER_REGEN_ENABLED" then paused=false;installHooks();postCombat()
  elseif e=="GUILD_ROSTER_UPDATE" then if db then scanNames() end end
 end)
