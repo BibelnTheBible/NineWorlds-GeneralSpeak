@@ -1029,3 +1029,53 @@ for _, part in ipairs({"Chief of Staff","Field Inspector","Tactical Colonel","Ar
 for _, part in ipairs({"of questionable maneuvers","in the mobile coffee brigade","of improvised retreats","of the reserve healers","of missing maps","at the loot commission","of tactical breaks","in the delayed reinforcements"}) do table.insert(NWGeneralSpeakTitleParts.en[2][2],part) end
 for _, part in ipairs({"Grand Field Marshal","Supreme Marshal","Chief Inspector of High Command","Grand Admiral","Supreme Field Commandant","Chief Commissioner","Minister of Potatoes","Colonel of Strategic Mishaps","Supreme Mana Inspector","Grand Strategist"}) do table.insert(NWGeneralSpeakTitleParts.en[3][1],part) end
 for _, part in ipairs({"of all catastrophic pulls","of the international potato reserve","of strategically forgotten buffs","of the perpetually late healer brigade","of extraordinarily questionable decisions","of the imperial coffee supply","of Azeroth's entire repair budget","of endless loot meetings","of the top secret murloc operation","of the nonexistent mana reserve"}) do table.insert(NWGeneralSpeakTitleParts.en[3][2],part) end
+
+-- German military terminology with fictional formations.
+for _, lang in ipairs({"sv","en"}) do
+ for _, part in ipairs({"Gefreiter","Obergefreiter","Unteroffizier","Feldwebel","Oberfeldwebel","Leutnant"}) do
+  local list=NWGeneralSpeakTitleParts[lang][1][1]
+  local exists=false
+  for _, old in ipairs(list) do if old==part then exists=true;break end end
+  if not exists then table.insert(list,part) end
+ end
+end
+for _, lang in ipairs({"sv","en"}) do
+ for _, part in ipairs({"der 3. Aufklärungskompanie","des 7. Infanterieregiments","der 2. Fernmeldekompanie","des 4. Pionierbataillons","der 9. Kartoffelkompanie","des 6. Manaversorgungszuges"}) do
+  local list=NWGeneralSpeakTitleParts[lang][1][2]
+  local exists=false
+  for _, old in ipairs(list) do if old==part then exists=true;break end end
+  if not exists then table.insert(list,part) end
+ end
+end
+for _, lang in ipairs({"sv","en"}) do
+ for _, part in ipairs({"Hauptmann","Major","Oberstleutnant","Oberst","Stabsoffizier","Brigadekommandant"}) do
+  local list=NWGeneralSpeakTitleParts[lang][2][1]
+  local exists=false
+  for _, old in ipairs(list) do if old==part then exists=true;break end end
+  if not exists then table.insert(list,part) end
+ end
+end
+for _, lang in ipairs({"sv","en"}) do
+ for _, part in ipairs({"der 5. Panzerbrigade","des 12. Grenadierregiments","der 8. Gebirgsjägerbrigade","des 3. Sanitätsregiments","der 4. Magierdivision","des 11. Kartoffelbataillons","der 2. Nachschubbrigade"}) do
+  local list=NWGeneralSpeakTitleParts[lang][2][2]
+  local exists=false
+  for _, old in ipairs(list) do if old==part then exists=true;break end end
+  if not exists then table.insert(list,part) end
+ end
+end
+for _, lang in ipairs({"sv","en"}) do
+ for _, part in ipairs({"Generalmajor","Generalleutnant","Generaloberst","Generalfeldmarschall","Generalinspekteur","Korpskommandant"}) do
+  local list=NWGeneralSpeakTitleParts[lang][3][1]
+  local exists=false
+  for _, old in ipairs(list) do if old==part then exists=true;break end end
+  if not exists then table.insert(list,part) end
+ end
+end
+for _, lang in ipairs({"sv","en"}) do
+ for _, part in ipairs({"des III. Armeekorps","der 7. Kartoffeldivision","der 3. Manabrigade","des XII. Panzerkorps","der 9. Arkanen Division","der 1. Azeroth-Armee","des Oberkommandos der Heilerversorgung","der 6. Murloc-Abwehrdivision","des IV. Versorgungskorps"}) do
+  local list=NWGeneralSpeakTitleParts[lang][3][2]
+  local exists=false
+  for _, old in ipairs(list) do if old==part then exists=true;break end end
+  if not exists then table.insert(list,part) end
+ end
+end
