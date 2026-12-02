@@ -103,7 +103,7 @@ local function addTitles(message,recipient)
   local front=string.sub(message,at,bestStart-1)
   local word=string.sub(message,bestStart,bestEnd)
   local t=title(db.language,db.level)
-  local candidate=out..front..t..", "..word
+  local candidate=out..front..word..", "..t
   -- Leave enough room for chat's 255-byte limit (UTF-8 counts as bytes).
   if string.len(candidate)+string.len(message)-bestEnd<=240 then out=candidate
   else out=out..front..word end
