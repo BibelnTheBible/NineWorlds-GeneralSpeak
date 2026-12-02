@@ -997,3 +997,10 @@ NWGeneralSpeakTerms.sv["the raid leader"]={"Befälet","Stabsofficeren","Överbef
 NWGeneralSpeakTerms.en["raid leader"]={"Commander","Staff Officer","Supreme Commander"}
 NWGeneralSpeakTerms.en["raidledaren"]={"Ze Commander","Ze Staff Officer","Ze Supreme Commander"}
 NWGeneralSpeakTerms.en["the raid leader"]={"Ze Commander","Ze Staff Officer","Ze Supreme Commander"}
+
+-- Ambiguous short outdoor-zone aliases are intentionally disabled.
+for _, lang in ipairs({"sv","en"}) do
+ for _, alias in ipairs({"rr","wf","dw","bl","bs","sg","lm","tg","hl","ds","mg","ws","tn","og","tb","uc","bb","gs"}) do
+  NWGeneralSpeakTerms[lang][alias]=nil
+ end
+end
