@@ -1011,3 +1011,7 @@ for _, lang in ipairs({"sv","en"}) do
   NWGeneralSpeakTerms[lang][alias]=nil
  end
 end
+
+-- IF is a common English word, never a city alias.
+NWGeneralSpeakTerms.sv["if"]=nil
+NWGeneralSpeakTerms.en["if"]=nil
