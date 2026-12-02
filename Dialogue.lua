@@ -1079,3 +1079,11 @@ for _, lang in ipairs({"sv","en"}) do
   if not exists then table.insert(list,part) end
  end
 end
+
+-- Affirmative replies should answer questions, not comment on discipline.
+for _, lang in ipairs({"sv","en"}) do
+ for _, key in ipairs({"yes","yeah","yep","ja","jo","japp","yup","jajamän"}) do
+  NWGeneralSpeakDialogue[lang][key]={"Jawohl!","Jawohl, absolut!","Jawohl, selbstverständlich!"}
+  NWGeneralSpeakVariants[lang][key]={"Ja, natürlich!","Jawohl, mein Kamerad!","Jawohl, ganz genau!"}
+ end
+end
