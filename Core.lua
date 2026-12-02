@@ -192,7 +192,7 @@ local function translate(message,recipient)
     local replacement
     if names[key] and key~="the" then
      if db.titles then replacement=title(lang,level)..", "..original else replacement=original end
-    elseif terms[key] then
+    elseif terms[key] and (key~="if" or original=="IF") then
      local term=terms[key]
      replacement=type(term)=="table" and term[level] or term
     end
