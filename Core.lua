@@ -334,8 +334,17 @@ local function postCombat()
  if db.victorySalute and DoEmote then pcall(DoEmote,"SALUTE") end
  if db.combatQuotes then
   local quote=choose(combatLines[db.language][db.level])
-  -- Local display is safe even when automatic public chat is restricted.
-  say(quote)
+  local function deliver()
+   if not db or not db.enabled or combat() or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
+   local inRaid=(IsInRaid and IsInRaid()) or (GetNumRaidMembers and GetNumRaidMembers()>0)
+   local inParty=(IsInGroup and IsInGroup()) or (GetNumPartyMembers and GetNumPartyMembers()>0)
+   local channel=inRaid and "RAID" or (inParty and "PARTY" or nil)
+   if channel and db.channels[channel] and SendChatMessage then
+    local ok=pcall(SendChatMessage,quote,channel)
+    if not ok then say(quote) end
+   else say(quote) end
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0.5,deliver) else deliver() end
  end
 end
 local stateButtons={}
