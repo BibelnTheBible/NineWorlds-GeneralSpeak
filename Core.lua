@@ -192,7 +192,10 @@ local function translate(message,recipient)
     local replacement
     if names[key] and key~="the" then
      if db.titles then replacement=title(lang,level)..", "..original else replacement=original end
-    elseif terms[key] then replacement=terms[key] end
+    elseif terms[key] then
+     local term=terms[key]
+     replacement=type(term)=="table" and term[level] or term
+    end
     if replacement then
      if string.len(out..replacement)+string.len(message)-last<=255 then out=out..replacement else out=out..original end
      at=last+1;found=true;break
