@@ -145,7 +145,18 @@ local function accentWord(word,level)
  end
  return result
 end
+local function normalGenerated(text,level)
+ if level~=3 then return text end
+ -- Only normalize generated all-caps lines, never player input or names.
+ if string.find(text,"%l") or not string.find(text,"%u") then return text end
+ text=string.lower(text)
+ text=string.gsub(text,"Å","å");text=string.gsub(text,"Ä","ä");text=string.gsub(text,"Ö","ö")
+ text=string.gsub(text,"^%l",string.upper)
+ text=string.gsub(text,"([.!?]%s+)(%l)",function(a,b) return a..string.upper(b) end)
+ return text
+end
 local function accentPhrase(text,level)
+ text=normalGenerated(text,level)
  return (string.gsub(text,"[%a]+",function(word)
   if string.lower(word)~="the" and names[string.lower(word)] then return word end
   return accentWord(word,level)
@@ -333,7 +344,7 @@ local function postCombat()
  if math.random(100)>(tonumber(db.quoteChance) or 10) then return end
  if db.victorySalute and DoEmote then pcall(DoEmote,"SALUTE") end
  if db.combatQuotes then
-  local quote=choose(combatLines[db.language][db.level])
+  local quote=normalGenerated(choose(combatLines[db.language][db.level]),db.level)
   local function deliver()
    if not db or not db.enabled or combat() or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return end
    local inRaid=(IsInRaid and IsInRaid()) or (GetNumRaidMembers and GetNumRaidMembers()>0)
