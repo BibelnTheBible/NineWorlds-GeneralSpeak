@@ -41,7 +41,10 @@ local function addName(name)
  if key=="the" or key=="and" or key=="general" or key=="soldat" or key=="soldier" then return end
  names[key]=name
  local first=string.match(name,"^(%S+)%s+%S+")
- if first then names[string.lower(first)]=first end
+ if first then
+  local firstKey=string.lower(first)
+  if firstKey~="the" and firstKey~="and" and firstKey~="general" and firstKey~="soldat" and firstKey~="soldier" then names[firstKey]=first end
+ end
 end
 local function requestGuild()
  local now=GetTime and GetTime() or 0
@@ -144,7 +147,7 @@ local function accentWord(word,level)
 end
 local function accentPhrase(text,level)
  return (string.gsub(text,"[%a]+",function(word)
-  if names[string.lower(word)] then return word end
+  if string.lower(word)~="the" and names[string.lower(word)] then return word end
   return accentWord(word,level)
  end))
 end
@@ -187,7 +190,7 @@ local function translate(message,recipient)
    if string.sub(lower,at,last)==key and boundary(string.sub(lower,at-1,at-1)) and boundary(string.sub(lower,last+1,last+1)) then
     local original=string.sub(message,at,last)
     local replacement
-    if names[key] then
+    if names[key] and key~="the" then
      if db.titles then replacement=title(lang,level)..", "..original else replacement=original end
     elseif terms[key] then replacement=terms[key] end
     if replacement then
