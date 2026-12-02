@@ -1004,3 +1004,10 @@ for _, lang in ipairs({"sv","en"}) do
   NWGeneralSpeakTerms[lang][alias]=nil
  end
 end
+
+-- Outdoor zones use full names or recognizable shortened names, not initialisms.
+for _, lang in ipairs({"sv","en"}) do
+ for _, alias in ipairs({"rr","wf","dw","bl","bs","sg","lm","tg","hl","ds","mg","ws","tn","og","tb","uc","bb","gs","dwp","stv","sos","hbf","spf","wpl","epl","stm","dwm","ugc","1k"}) do
+  NWGeneralSpeakTerms[lang][alias]=nil
+ end
+end
