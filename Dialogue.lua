@@ -1087,3 +1087,34 @@ for _, lang in ipairs({"sv","en"}) do
   NWGeneralSpeakVariants[lang][key]={"Ja, natürlich!","Jawohl, mein Kamerad!","Jawohl, ganz genau!"}
  end
 end
+
+-- Expanded standalone dialogue, shared aliases and tier-specific pools.
+NWGeneralSpeakPools={sv={},en={}}
+local function addPool(lang,id,aliases,short,long)
+ local pool={id=id,tiers={short,{}, {}}}
+ for _,v in ipairs(short) do table.insert(pool.tiers[2],v) end
+ for _,v in ipairs(long) do
+  table.insert(pool.tiers[2],v)
+  table.insert(pool.tiers[3],v)
+  for _,prefix in ipairs(lang=="en" and {"Attention! ","Field report: ","Mein Gott! "} or {"Achtung! ","Fältrapport: ","Mein Gott! "}) do
+   table.insert(pool.tiers[3],prefix..v)
+  end
+ end
+ for _,alias in ipairs(aliases) do NWGeneralSpeakPools[lang][alias]=pool end
+end
+addPool("en","death",{"i died","i'm dead","im dead","i am dead","jag dog","jag är död","died"},{"Man down!","Officer down!","I have fallen!","Medic, please!","My watch has ended!","I require resurrection!"},{"My tactical retreat has become permanent.","High Command has lost contact with my body.","My armor has filed for retirement.","Please forward my repair bill to headquarters.","The enemy has temporarily relieved me of duty.","My resurrection paperwork is overdue."})
+addPool("sv","death",{"i died","i'm dead","im dead","i am dead","jag dog","jag är död","died"},{"Jag har fallit!","Befäl nere!","Sanitäter, hjälp!","Jag behöver återupplivas!","Min vakt är över!","Jag är utslagen!"},{"Min taktiska reträtt blev permanent.","Staben har tappat kontakten med min kropp.","Min rustning har ansökt om pension.","Skicka reparationsräkningen till högkvarteret.","Fienden har tillfälligt befriat mig från tjänst.","Min återupplivningsblankett är försenad."})
+addPool("en","yes",{"yes","yeah","yep","ja","jo","japp","yup","jajamän"},{"Jawohl!","Affirmative!","Ja, natürlich!","Ganz genau!","Certainly!","Confirmed!"},{"Affirmative, you have my confirmation.","Jawohl, that is correct.","Certainly, without question.","Confirmed by the duty officer."})
+addPool("sv","yes",{"yes","yeah","yep","ja","jo","japp","yup","jajamän"},{"Jawohl!","Javisst!","Ja, natürlich!","Ganz genau!","Absolut!","Bekräftat!"},{"Jawohl, det stämmer.","Absolut, utan tvekan.","Bekräftat av tjänstgörande befäl.","Javisst, helt korrekt."})
+addPool("en","no",{"no","nej","nope"},{"Nein!","Negative!","Certainly not!","Not approved!"},{"Negative, that is not the case.","Nein, headquarters cannot confirm that.","Absolutely not, Kamerad."})
+addPool("sv","no",{"no","nej","nope"},{"Nein!","Negativt!","Absolut inte!","Ej godkänt!"},{"Negativt, så är det inte.","Nein, staben kan inte bekräfta det.","Absolut inte, Kamerad."})
+addPool("en","oom",{"oom","out of mana","mana slut"},{"Mana depleted!","Mana reserves empty!","Need mana!","Supply shortage!"},{"The mana depot is officially bankrupt.","Requesting a delivery of tactical drinking water.","The supply division has failed me again.","No further spells until the reserves recover."})
+addPool("sv","oom",{"oom","out of mana","mana slut"},{"Mana slut!","Manaförrådet är tomt!","Behöver mana!","Brist på förnödenheter!"},{"Manaförrådet har officiellt gått i konkurs.","Begär leverans av taktiskt dricksvatten.","Försörjningsdivisionen har svikit mig igen.","Inga fler spells innan reserverna återhämtats."})
+addPool("en","help",{"help","hjälp"},{"Reinforcements!","Support needed!","Assist my position!"},{"Requesting immediate assistance from the reserve company.","High Command, I require backup.","The situation requires additional personnel."})
+addPool("sv","help",{"help","hjälp"},{"Förstärkningar!","Behöver stöd!","Hjälp vid min position!"},{"Begär omedelbar hjälp från reservkompaniet.","Högkvarteret, jag behöver förstärkning.","Situationen kräver ytterligare personal."})
+addPool("en","thanks",{"thanks","thank you","ty","tack"},{"Danke!","Vielen Dank!","Much appreciated!"},{"Your assistance is greatly appreciated.","The quartermaster owes you a coffee.","Your contribution deserves a commendation."})
+addPool("sv","thanks",{"thanks","thank you","ty","tack"},{"Danke!","Vielen Dank!","Stort tack!"},{"Din hjälp uppskattas verkligen.","Kvartermästaren är skyldig dig en kaffe.","Din insats förtjänar en utmärkelse."})
+addPool("en","wipe",{"wipe","we wiped","vi dog"},{"Operation failed!","Regroup!","Katastrophe!"},{"The entire operation has become a repair bill.","The tactical committee will need a longer meeting.","All personnel report to the graveyard."})
+addPool("sv","wipe",{"wipe","we wiped","vi dog"},{"Operationen misslyckades!","Omgruppera!","Katastrophe!"},{"Hela operationen blev en reparationsräkning.","Taktikkommittén behöver ett längre möte.","Samtliga rapporterar till kyrkogården."})
+addPool("en","hello",{"hi","hello","hej","hallå","tja","hey"},{"Hallo!","Guten Tag!","Grüß dich!"},{"Greetings from the command post!","Good to see you, Kamerad.","The duty officer sends greetings."})
+addPool("sv","hello",{"hi","hello","hej","hallå","tja","hey"},{"Hallo!","Guten Tag!","Tjena, soldat!"},{"Hälsningar från kommandocentralen!","Trevligt att se dig, Kamerad.","Tjänstgörande befäl hälsar."})
