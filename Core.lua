@@ -162,6 +162,34 @@ local function accentPhrase(text,level)
   return accentWord(word,level)
  end))
 end
+-- Per-client shuffle bags prevent repeats until a pool is exhausted.
+local dialogueBags={}
+local function variedDialogue(key,lang,level,bank,variants)
+ local pool=NWGeneralSpeakPools and NWGeneralSpeakPools[lang] and NWGeneralSpeakPools[lang][key]
+ local id=lang..":"..level..":"..(pool and pool.id or key)
+ local state=dialogueBags[id]
+ if not state then state={};dialogueBags[id]=state end
+ if not state.remaining or #state.remaining==0 then
+  local options,seen={},{}
+  local function add(v)
+   if v and not seen[v] then seen[v]=true;table.insert(options,v) end
+  end
+  if pool then
+   for _,v in ipairs(pool.tiers[level]) do add(v) end
+  else
+   add(bank[key] and bank[key][level])
+   add(variants[key] and variants[key][level])
+  end
+  if #options==0 then return nil end
+  state.remaining=options
+ end
+ local options=state.remaining
+ local index=math.random(#options)
+ if #options>1 and options[index]==state.last then index=index%#options+1 end
+ local result=table.remove(options,index)
+ state.last=result
+ return result
+end
 local function translate(message,recipient)
  if type(message)~="string" or message=="" or not db then return message end
  if string.sub(message,1,1)=="/" or string.find(message,"|",1,true) then return message end
@@ -171,12 +199,8 @@ local function translate(message,recipient)
  local variants=NWGeneralSpeakVariants[lang]
  local terms=NWGeneralSpeakTerms[lang]
  local function phrase(key)
-  if bank[key] and variants[key] then
-   local result=math.random(2)==1 and bank[key][level] or variants[key][level]
-   return accentPhrase(result,level)
-  end
-  local p=bank[key] or variants[key]
-  return p and accentPhrase(p[level],level)
+  local result=variedDialogue(key,lang,level,bank,variants)
+  return result and accentPhrase(result,level)
  end
  local exact=normalize(message)
  exact=string.gsub(exact,"[!?.,]+$","")
