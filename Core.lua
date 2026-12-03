@@ -529,11 +529,73 @@ local function makeMinimap()
  end)
  mini:SetScript("OnLeave",function() GameTooltip:Hide() end)
 end
+local mumbleButton
+local mumbleRecent={}
+local mumblePools={sv={{"Jag misstänker att min häst har bättre lokalsinne än generalstaben.","Var är min karta? Jag håller ju i den.","En armé marscherar på potatis och kaffe.","Jag borde befordra den där brevlådan.","Min hjälm behöver en egen försörjningslinje.","Vem har tagit min reservpotatis?","Den här fontänen är strategiskt viktig.","Jag väntar på förstärkning från fältköket."},{"Jag har beordrat tredje kompaniet att leta efter min vänstra stövel.","Kartoffeldivisionen behöver en ny kaffemaskin.","Min taktiska reträtt till banken var planerad.","Jag misstänker att duvorna bedriver spaning.","Fältköket har högre prioritet än nästa offensiv.","Jag har begärt en bataljon vatten från stridsmagikern.","Generalstaben har ännu inte godkänt min lunch.","Min häst vägrar följa marschordern."},{"Jag sammankallar hela generalstaben för att utreda vem som åt min potatis.","Sjunde pansardivisionen har tillfälligt omdirigerats till närmaste värdshus.","Jag kräver en fullständig rapport om den försvunna kaffekannan.","Tredje armékåren har säkrat fontänen. Ingen vet varför.","Jag har utnämnt min ryggsäck till självständigt regemente.","Operation Kartoffelsallad kräver ytterligare tre divisioner.","Överkommandot har förbjudit måndagar av taktiska skäl.","Jag har mobiliserat hela manareserven för att öppna en dörr."}},en={{"I suspect my horse has a better sense of direction than headquarters.","Vhere is my map? I am holding it.","An army marches on potatoes and coffee.","I should promote zat mailbox.","My helmet needs its own supply line.","Who has taken my reserve potato?","Zis fountain is strategically important.","I await reinforcements from ze field kitchen."},{"I ordered ze third company to locate my left boot.","Ze Kartoffeldivision needs a new coffee machine.","My tactical retreat to ze bank vas planned.","I suspect ze pigeons are conducting reconnaissance.","Ze field kitchen takes priority over ze next offensive.","I requested a battalion of water from ze battle mage.","High command has yet to approve my lunch.","My horse refuses to follow marching orders."},{"I hereby convene ze entire general staff to investigate who ate my potato.","Ze seventh Panzerdivision has been redirected to ze nearest inn.","I demand a full report on ze missing coffee pot.","Ze third army corps has secured zis fountain. Nobody knows why.","I have appointed my backpack as an independent regiment.","Operation Kartoffelsalat requires three additional divisions.","High command has banned Mondays for tactical reasons.","I mobilized ze entire mana reserve to open a door."}}}
+local function makeMumble()
+ if mumbleButton then return end
+ local b=CreateFrame("Button","NWGeneralSpeakMumble",UIParent)
+ mumbleButton=b
+ b:SetWidth(36);b:SetHeight(36);b:SetFrameStrata("MEDIUM")
+ b:SetMovable(true);b:SetClampedToScreen(true)
+ b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+ b:RegisterForDrag("LeftButton")
+ b:SetNormalTexture("Interface\\Icons\\INV_Misc_Map_01")
+ b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+ local pos=db.mumblePosition
+ b:SetPoint("CENTER",UIParent,"CENTER",pos and pos.x or 240,pos and pos.y or -120)
+ local moving,suppress=false,false
+ b:SetScript("OnMouseDown",function(self,button) suppress=(button or arg1)=="LeftButton" and IsAltKeyDown() end)
+ b:SetScript("OnDragStart",function()
+  if suppress or IsAltKeyDown() then suppress=true;moving=true;b:StartMoving() end
+ end)
+ b:SetScript("OnDragStop",function()
+  if not moving then return end
+  moving=false;b:StopMovingOrSizing()
+  local x,y=b:GetCenter();local cx,cy=UIParent:GetCenter()
+  if x and y and cx and cy then db.mumblePosition={x=x-cx,y=y-cy} end
+ end)
+ b:SetScript("OnClick",function(self,button)
+  if moving or suppress or IsAltKeyDown() or not db.enabled then return end
+  local channel,target="SAY",nil
+  if (button or arg1)=="RightButton" then
+   local box=ChatEdit_GetLastActiveWindow and ChatEdit_GetLastActiveWindow()
+   if not box then box=currentChatBox or _G["ChatFrame1EditBox"] end
+   channel=box and boxKind(box) or currentChannel
+   if channel=="WHISPER" then
+    target=box and box.GetAttribute and box:GetAttribute("tellTarget")
+    if type(issecretvalue)=="function" and issecretvalue(target) then return end
+    if type(target)~="string" or target=="" then say("No whisper target.");return end
+   end
+  end
+  if not db.channels[channel] then return end
+  local now=GetTime()
+  local available={}
+  for _,line in ipairs(mumblePools[db.language][db.level]) do
+   if not mumbleRecent[line] or now-mumbleRecent[line]>=300 then table.insert(available,line) end
+  end
+  if table.getn(available)==0 then say("Even ze General needs a moment of silence.");return end
+  local line=choose(available)
+  if type(SendChatMessage)=="function" then
+   mumbleRecent[line]=now
+   SendChatMessage(line,channel,nil,target)
+  end
+ end)
+ b:SetScript("OnEnter",function()
+  GameTooltip:SetOwner(b,"ANCHOR_RIGHT");GameTooltip:SetText("General's Mumblings")
+  GameTooltip:AddLine("Left click: SAY",1,1,1)
+  GameTooltip:AddLine("Right click: Last used chat",1,1,1)
+  GameTooltip:AddLine("ALT + left drag: Move button",1,1,1)
+  GameTooltip:Show()
+ end)
+ b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+ if db.mumbleVisible==false then b:Hide() end
+end
 local function initialize()
  if db then return end
  if type(NWGeneralSpeakDB)~="table" then NWGeneralSpeakDB={} end
  db=NWGeneralSpeakDB;copy(db,defaults)
- makePanel();makeMinimap()
+ makePanel();makeMinimap();makeMumble()
  installHooks()
  requestGuild()
  say("v0.1.0 ready! /general or /gs help. ACHTUNG!")
@@ -550,6 +612,9 @@ SlashCmdList["NWGENERAL"]=function(msg)
  elseif command=="lite" then db.level=1
  elseif command=="full" then db.level=2
  elseif command=="max" then db.level=3
+ elseif command=="mumble" then
+  db.mumbleVisible=not mumbleButton:IsShown()
+  if db.mumbleVisible then mumbleButton:Show() else mumbleButton:Hide() end
  elseif command=="titles" then db.titles=not db.titles
  elseif command=="channel" then
   local channel=string.upper(rest or "")
@@ -563,7 +628,7 @@ SlashCmdList["NWGENERAL"]=function(msg)
  elseif command=="help" then
   say("/gs on|off|sv|en|lite|full|max|titles")
   say("/gs channel guild | /gs channel whisper | /gs guildscan")
-  say("/gs roast | wisdom | order | test <text>")
+  say("/gs roast | wisdom | order | mumble | test <text>")
  else if panel:IsShown() then panel:Hide() else panel:Show() end end
  updateStatus()
 end
