@@ -11,6 +11,7 @@ local history=setmetatable({},{__mode="k"})
 local wrapped={}
 local panel,mini,status
 local paused=false
+local encounterPaused=false
 local currentChannel="SAY"
 local currentRecipient
 local currentChatBox
@@ -24,7 +25,7 @@ local function copy(dst,src)
  end
 end
 local function combat()
- return paused or (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))
+ return paused or encounterPaused or (IsEncounterInProgress and IsEncounterInProgress()) or (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))
 end
 local function shortName(name)
  if type(name)~="string" then return nil end
@@ -284,6 +285,7 @@ end
 local function transformBox(box)
  if not box or not box.GetText or not box.SetText then return end
  local raw=box:GetText()
+ if type(issecretvalue)=="function" and issecretvalue(raw) then return end
  if type(raw)~="string" or raw=="" then return end
  local kind,body,command,recipient=parse(box,raw)
  if not kind then return end
@@ -305,10 +307,13 @@ local function transformBox(box)
  history[box][formatted]=raw
  box:SetText(formatted)
 end
+local enterHooks=setmetatable({},{__mode="k"})
 local function restoreHistory(box)
+ if combat() or not db or not db.enabled then return end
  local h=history[box]
  if not h then return end
  local current=box:GetText()
+ if type(issecretvalue)=="function" and issecretvalue(current) then return end
  local original=h[current]
  if original then
   box:SetText(original)
@@ -316,28 +321,32 @@ local function restoreHistory(box)
  end
 end
 local function removeHooks()
- for _,h in ipairs(wrapped) do
-  if h.box.SendText==h.wrapper then h.box.SendText=h.original end
- end
- wrapped={}
+ -- No Blizzard send methods are replaced by the Enter observer.
 end
 local function installHooks()
- if combat() or table.getn(wrapped)>0 then return end
  for i=1,(NUM_CHAT_WINDOWS or 10) do
   local box=_G["ChatFrame"..i.."EditBox"]
-  if box and type(box.SendText)=="function" then
-   local original=box.SendText
-   local wrapper=function(self,...)
+  if box and box.HookScript and not enterHooks[box] then
+   local revision=0
+   local ok=pcall(box.HookScript,box,"OnKeyDown",function(self,key)
+    revision=revision+1
+    if combat() or not db or not db.enabled then return end
+    if key=="UP" or key=="DOWN" then
+     if C_Timer and C_Timer.After then
+      local ticket=revision
+      C_Timer.After(0,function()
+       if revision~=ticket or combat() or not self:IsShown() or not self:HasFocus() then return end
+       restoreHistory(self)
+      end)
+     end
+     return
+    end
+    if key~="ENTER" and key~="NUMPADENTER" then return end
+    if not self:IsShown() or not self:HasFocus() then return end
     local ok,err=pcall(transformBox,self)
     if not ok then say("Chat translation error: "..tostring(err)) end
-    return original(self,...)
-   end
-   box.SendText=wrapper
-   table.insert(wrapped,{box=box,original=original,wrapper=wrapper})
-   if box.HookScript and not box.NWGeneralHistoryHook then
-    pcall(function() box:HookScript("OnArrowPressed",function(self) restoreHistory(self) end) end)
-    box.NWGeneralHistoryHook=true
-   end
+   end)
+   if ok then enterHooks[box]=true;table.insert(wrapped,box) end
   end
  end
 end
@@ -563,9 +572,13 @@ addon:RegisterEvent("PLAYER_ENTERING_WORLD")
 addon:RegisterEvent("PLAYER_REGEN_DISABLED")
 addon:RegisterEvent("PLAYER_REGEN_ENABLED")
 addon:RegisterEvent("GUILD_ROSTER_UPDATE")
+pcall(addon.RegisterEvent,addon,"ENCOUNTER_START")
+pcall(addon.RegisterEvent,addon,"ENCOUNTER_END")
 addon:SetScript("OnEvent",function(self,evt)
  local e=evt or event
  if e=="VARIABLES_LOADED" or e=="PLAYER_ENTERING_WORLD" then initialize();installHooks()
+ elseif e=="ENCOUNTER_START" then encounterPaused=true
+ elseif e=="ENCOUNTER_END" then encounterPaused=false;installHooks()
  elseif e=="PLAYER_REGEN_DISABLED" then paused=true;removeHooks()
  elseif e=="PLAYER_REGEN_ENABLED" then paused=false;installHooks();postCombat()
  elseif e=="GUILD_ROSTER_UPDATE" then if db then scanNames() end end
